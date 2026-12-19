@@ -1,0 +1,117 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Inventaire{% endblock %}
+
+{% block body %}
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <p class="text-xs uppercase text-slate-400">Total Équipements</p>
+            <p class="text-3xl font-bold text-white mt-2">{{ summary.total }}</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <p class="text-xs uppercase text-slate-400">En service</p>
+            <p class="text-3xl font-bold text-emerald-400 mt-2">{{ summary.in_service }}</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <p class="text-xs uppercase text-slate-400">En maintenance</p>
+            <p class="text-3xl font-bold text-amber-400 mt-2">{{ summary.maintenance }}</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <p class="text-xs uppercase text-slate-400">Réformés</p>
+            <p class="text-3xl font-bold text-rose-400 mt-2">{{ summary.retired }}</p>
+        </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-4">Filtrer le parc</h2>
+            <form method="GET" class="flex flex-col sm:flex-row gap-3">
+                <input
+                    type="text"
+                    name="q"
+                    value="{{ search }}"
+                    placeholder="Code, nom ou localisation..."
+                    class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white"
+                >
+                <select name="status" class="bg-slate-950 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white">
+                    <option value="">Tous les statuts</option>
+                    {% for st in statuses %}
+                        <option value="{{ st.value }}" {{ statusFilter and statusFilter.value == st.value ? 'selected' : '' }}>
+                            {{ st.label() }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium px-5 py-2 rounded-lg transition cursor-pointer">
+                    Filtrer
+                </button>
+            </form>
+        </div>
+
+        <details class="bg-slate-900 border border-slate-800 rounded-xl p-5" {{ form.vars.submitted and not form.vars.valid ? 'open' : '' }}>
+            <summary class="text-sm font-semibold text-indigo-400 uppercase tracking-wider cursor-pointer">
+                + Nouvel équipement
+            </summary>
+            <div class="mt-4 space-y-3 text-sm">
+                {{ form_start(form) }}
+                    {{ form_widget(form, {'attr': {'class': 'space-y-3'}}) }}
+                    <button type="submit" class="mt-4 w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 rounded-lg transition cursor-pointer">
+                        Enregistrer & générer QR
+                    </button>
+                {{ form_end(form) }}
+            </div>
+        </details>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-slate-950 border-b border-slate-800 text-xs uppercase text-slate-400">
+                        <th class="py-3.5 px-4">QR</th>
+                        <th class="py-3.5 px-4">Code</th>
+                        <th class="py-3.5 px-4">Équipement</th>
+                        <th class="py-3.5 px-4">Localisation</th>
+                        <th class="py-3.5 px-4">Statut</th>
+                        <th class="py-3.5 px-4 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800 text-sm">
+                    {% for asset in assets %}
+                        <tr class="hover:bg-slate-800/50 transition">
+                            <td class="py-3 px-4">
+                                {% if qrCodes[asset.id] is defined %}
+                                    <img src="{{ qrCodes[asset.id] }}" alt="QR {{ asset.code }}" class="w-12 h-12 rounded bg-white p-0.5">
+                                {% endif %}
+                            </td>
+                            <td class="py-3 px-4 font-mono text-indigo-300 font-semibold">{{ asset.code }}</td>
+                            <td class="py-3 px-4">
+                                <div class="font-medium text-white">{{ asset.name }}</div>
+                                <div class="text-xs text-slate-400">{{ asset.category }}</div>
+                            </td>
+                            <td class="py-3 px-4 text-slate-300">{{ asset.location }}</td>
+                            <td class="py-3 px-4">
+                                <span class="px-2.5 py-0.5 text-xs font-medium rounded-md border {{ asset.status.badgeClasses() }}">
+                                    {{ asset.status.label() }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+                                <a href="{{ path('app_asset_show', {id: asset.id}) }}" class="text-xs text-indigo-400 hover:underline">Fiche</a>
+                                <a href="{{ path('app_asset_qr_download', {id: asset.id}) }}" class="text-xs text-emerald-400 hover:underline">PNG</a>
+                                <form method="POST" action="{{ path('app_asset_delete', {id: asset.id}) }}" class="inline" onsubmit="return confirm('Supprimer {{ asset.code }} ?');">
+                                    <input type="hidden" name="_token" value="{{ csrf_token('delete_asset_' ~ asset.id) }}">
+                                    <button type="submit" class="text-xs text-rose-400 hover:text-rose-300 cursor-pointer">Suppr.</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-slate-400">
+                                Aucun équipement trouvé. Lancez <code>php bin/console app:asset:seed</code> ou ajoutez-en un.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endblock %}
