@@ -112,7 +112,7 @@ final class AssetController extends AbstractController
         return $this->redirectToRoute('app_asset_show', ['id' => $asset->getId()]);
     }
 
-    #[Route('/{id}/qr.png', name: 'app_asset_qr_download', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[Route('/{id}/qr', name: 'app_asset_qr_download', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function downloadQr(Asset $asset, QrCodeService $qrCodeService): Response
     {
         $payload = $this->generateUrl(
